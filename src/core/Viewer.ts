@@ -7,14 +7,20 @@ import {
   Box3,
   Vector3,
   Color,
+  PlaneGeometry,
+  MeshBasicMaterial,
+  Mesh as ThreeMesh,
+  DoubleSide,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type { ViewerPanel } from "./ViewerPanel";
 import { MeshObject } from "../mesh/MeshObject";
 import type { MeshData, MeshOptions, ViewerOptions } from "../types";
 
 let nextId = 0;
 
-export class Viewer {
+export class Viewer implements ViewerPanel {
+  readonly element: HTMLElement;
   private renderer: WebGLRenderer;
   private scene: Scene;
   private camera: PerspectiveCamera;
@@ -23,9 +29,13 @@ export class Viewer {
   private meshes = new Map<string, MeshObject>();
   private resizeObserver: ResizeObserver;
   private needsRender = true;
+  private slicePlane: ThreeMesh | null = null;
+  private slicePlaneGeo: PlaneGeometry | null = null;
+  private slicePlaneMat: MeshBasicMaterial | null = null;
 
   constructor(options: ViewerOptions) {
     this.container = options.container;
+    this.element = this.container;
 
     // Renderer
     this.renderer = new WebGLRenderer({
@@ -138,7 +148,56 @@ export class Viewer {
     this.needsRender = true;
   }
 
+  /**
+   * Show a translucent plane at a given Z position in the scene,
+   * representing the current slice. Pass null to hide.
+   */
+  setSlicePlane(zPosition: number | null): void {
+    if (zPosition === null) {
+      if (this.slicePlane) {
+        this.scene.remove(this.slicePlane);
+        this.slicePlaneGeo?.dispose();
+        this.slicePlaneMat?.dispose();
+        this.slicePlane = null;
+        this.slicePlaneGeo = null;
+        this.slicePlaneMat = null;
+        this.needsRender = true;
+      }
+      return;
+    }
+
+    // Compute scene bounds to size the plane
+    const box = new Box3();
+    for (const obj of this.meshes.values()) {
+      box.expandByObject(obj.mesh);
+    }
+    if (box.isEmpty()) return;
+
+    const size = box.getSize(new Vector3());
+    const center = box.getCenter(new Vector3());
+    const planeW = Math.max(size.x, size.y) * 1.2;
+    const planeH = Math.max(size.x, size.y) * 1.2;
+
+    if (!this.slicePlane) {
+      this.slicePlaneGeo = new PlaneGeometry(1, 1);
+      this.slicePlaneMat = new MeshBasicMaterial({
+        color: 0x4488ff,
+        transparent: true,
+        opacity: 0.15,
+        side: DoubleSide,
+        depthWrite: false,
+      });
+      this.slicePlane = new ThreeMesh(this.slicePlaneGeo, this.slicePlaneMat);
+      this.scene.add(this.slicePlane);
+    }
+
+    this.slicePlane.scale.set(planeW, planeH, 1);
+    this.slicePlane.position.set(center.x, center.y, zPosition);
+    this.needsRender = true;
+  }
+
   dispose(): void {
+    this.setSlicePlane(null);
     this.resizeObserver.disconnect();
     for (const obj of this.meshes.values()) {
       obj.dispose();

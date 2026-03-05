@@ -1,11 +1,24 @@
+import type { ViewerPanel } from "../core/ViewerPanel";
 import type { DicomImage, DicomSeries } from "../dicom/types";
+import type { SegmentationResult, Structure } from "../segmentation/types";
+import { extractSliceContours } from "../segmentation/contours";
+
+export interface SliceChangeEvent {
+  index: number;
+  total: number;
+  /** Normalized position 0..1 through the volume */
+  normalizedPosition: number;
+  sliceLocation: number;
+}
 
 export interface SliceViewerOptions {
   container: HTMLElement;
   background?: string;
+  onSliceChange?: (event: SliceChangeEvent) => void;
 }
 
-export class SliceViewer {
+export class SliceViewer implements ViewerPanel {
+  readonly element: HTMLElement;
   private container: HTMLElement;
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -14,6 +27,10 @@ export class SliceViewer {
   private currentIndex = 0;
   private resizeObserver: ResizeObserver;
 
+  private onSliceChange: ((event: SliceChangeEvent) => void) | null = null;
+  private segmentation: SegmentationResult | null = null;
+  private visibleStructures = new Set<number>();
+
   // Windowing state (user-adjustable)
   private windowCenter = 0;
   private windowWidth = 1;
@@ -21,8 +38,10 @@ export class SliceViewer {
 
   constructor(options: SliceViewerOptions) {
     this.container = options.container;
+    this.element = this.container;
     this.container.style.position = "relative";
     this.container.style.overflow = "hidden";
+    this.onSliceChange = options.onSliceChange ?? null;
 
     this.canvas = document.createElement("canvas");
     this.canvas.style.display = "block";
@@ -62,6 +81,15 @@ export class SliceViewer {
     }
 
     this.render();
+    this.emitSliceChange();
+  }
+
+  get sliceIndex(): number {
+    return this.currentIndex;
+  }
+
+  get sliceCount(): number {
+    return this.series?.images.length ?? 0;
   }
 
   setSliceIndex(index: number): void {
@@ -71,6 +99,7 @@ export class SliceViewer {
       Math.min(index, this.series.images.length - 1),
     );
     this.render();
+    this.emitSliceChange();
   }
 
   private onWheel = (e: WheelEvent): void => {
@@ -151,6 +180,11 @@ export class SliceViewer {
     this.ctx.imageSmoothingEnabled = false;
     this.ctx.drawImage(offscreen, offsetX, offsetY, drawW, drawH);
 
+    // Draw segmentation contours
+    if (this.segmentation && this.visibleStructures.size > 0) {
+      this.drawContours(offsetX, offsetY, scale);
+    }
+
     this.updateOverlay(image, wc, ww);
   }
 
@@ -189,6 +223,38 @@ export class SliceViewer {
     }
   }
 
+  private drawContours(
+    offsetX: number,
+    offsetY: number,
+    scale: number,
+  ): void {
+    const seg = this.segmentation!;
+    const contours = extractSliceContours(seg, this.currentIndex);
+    if (contours.length === 0) return;
+
+    // Build color lookup from structures
+    const colorMap = new Map<number, [number, number, number]>();
+    for (const s of seg.structures) {
+      colorMap.set(s.id, s.color);
+    }
+
+    // Draw contour pixels as small rectangles
+    const pxSize = Math.max(1, Math.ceil(scale));
+    for (const { x, y, structureId } of contours) {
+      if (!this.visibleStructures.has(structureId)) continue;
+      const color = colorMap.get(structureId);
+      if (!color) continue;
+
+      this.ctx.fillStyle = `rgb(${color[0]},${color[1]},${color[2]})`;
+      this.ctx.fillRect(
+        offsetX + x * scale,
+        offsetY + y * scale,
+        pxSize,
+        pxSize,
+      );
+    }
+  }
+
   private updateOverlay(image: DicomImage, wc: number, ww: number): void {
     const total = this.series!.images.length;
     const left = [
@@ -206,6 +272,39 @@ export class SliceViewer {
     ].join("<br>");
 
     this.overlay.innerHTML = `<div>${left}</div><div style="text-align:right">${right}</div>`;
+  }
+
+  setSegmentation(seg: SegmentationResult | null): void {
+    this.segmentation = seg;
+    this.visibleStructures.clear();
+    if (seg) {
+      for (const s of seg.structures) {
+        if (s.visible) this.visibleStructures.add(s.id);
+      }
+    }
+    this.render();
+  }
+
+  setStructureVisibility(structureId: number, visible: boolean): void {
+    if (visible) {
+      this.visibleStructures.add(structureId);
+    } else {
+      this.visibleStructures.delete(structureId);
+    }
+    this.render();
+  }
+
+  private emitSliceChange(): void {
+    if (!this.onSliceChange || !this.series || this.series.images.length === 0)
+      return;
+    const total = this.series.images.length;
+    const image = this.series.images[this.currentIndex];
+    this.onSliceChange({
+      index: this.currentIndex,
+      total,
+      normalizedPosition: total > 1 ? this.currentIndex / (total - 1) : 0,
+      sliceLocation: image.sliceLocation,
+    });
   }
 
   dispose(): void {

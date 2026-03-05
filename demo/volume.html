@@ -22,27 +22,51 @@
         gap: 16px;
         flex-wrap: wrap;
       }
-      #viewers {
+      #main {
         flex: 1;
         display: flex;
         min-height: 0;
       }
-      #slice-panel, #mesh-panel {
+      #viewers {
         flex: 1;
-        position: relative;
-        min-width: 0;
+        min-height: 0;
       }
-      #slice-panel {
-        border-right: 1px solid #333;
+      #structures-panel {
+        width: 220px;
+        border-left: 1px solid #333;
+        overflow-y: auto;
+        padding: 10px;
+        font-size: 13px;
       }
-      .panel-label {
-        position: absolute;
-        bottom: 8px;
-        left: 8px;
-        font: 12px monospace;
+      #structures-panel h4 {
+        margin-bottom: 8px;
+        color: #aaa;
+      }
+      .structure-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 0;
+        cursor: pointer;
+      }
+      .structure-item:hover {
+        background: #1a1a2e;
+      }
+      .structure-swatch {
+        width: 12px;
+        height: 12px;
+        border-radius: 2px;
+        flex-shrink: 0;
+      }
+      .structure-label {
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .structure-count {
         color: #666;
-        pointer-events: none;
-        z-index: 1;
+        font-size: 11px;
       }
       button {
         padding: 6px 12px;
@@ -77,6 +101,7 @@
   <body>
     <div id="toolbar">
       <input type="file" id="file-input" multiple accept=".dcm" />
+      <button id="btn-segment" disabled>Segment</button>
       <select id="preset">
         <option value="bone">Bone (300 HU)</option>
         <option value="soft">Soft Tissue (40 HU)</option>
@@ -99,12 +124,11 @@
       <button id="btn-extract" disabled>Extract Surface</button>
       <span id="status"></span>
     </div>
-    <div id="viewers">
-      <div id="slice-panel">
-        <div class="panel-label">Slices (scroll to navigate)</div>
-      </div>
-      <div id="mesh-panel">
-        <div class="panel-label">3D Mesh (orbit / pan / zoom)</div>
+    <div id="main">
+      <div id="viewers"></div>
+      <div id="structures-panel">
+        <h4>Structures</h4>
+        <div id="structures-list">Load data and click Segment</div>
       </div>
     </div>
     <script type="module" src="./volume.ts"></script>

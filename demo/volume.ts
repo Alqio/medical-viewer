@@ -1,12 +1,20 @@
 import {
   Viewer,
   SliceViewer,
+  CompositeViewer,
   parseDicomFile,
   buildSeries,
   volumeFromSeries,
   extractSurface,
+  segmentVolume,
+  Volume,
 } from "../src/index";
-import type { DicomImage, DicomSeries, Volume } from "../src/index";
+import type {
+  DicomImage,
+  DicomSeries,
+  SegmentationResult,
+  Structure,
+} from "../src/index";
 
 // --- UI Elements ---
 const fileInput = document.getElementById("file-input") as HTMLInputElement;
@@ -15,23 +23,46 @@ const thresholdSlider = document.getElementById("threshold") as HTMLInputElement
 const thresholdVal = document.getElementById("threshold-val")!;
 const stepSelect = document.getElementById("step") as HTMLSelectElement;
 const extractBtn = document.getElementById("btn-extract") as HTMLButtonElement;
+const segmentBtn = document.getElementById("btn-segment") as HTMLButtonElement;
 const status = document.getElementById("status")!;
+const structuresList = document.getElementById("structures-list")!;
 
-// --- Viewers ---
-const sliceViewer = new SliceViewer({
-  container: document.getElementById("slice-panel")!,
-});
+// --- Create panels ---
+const slicePanel = document.createElement("div");
+const meshPanel = document.createElement("div");
 
-const meshViewer = new Viewer({
-  container: document.getElementById("mesh-panel")!,
-  background: 0x1a1a2e,
-  antialias: true,
+// --- Composite layout ---
+const composite = new CompositeViewer({
+  container: document.getElementById("viewers")!,
+  direction: "horizontal",
 });
 
 // --- State ---
 let currentSeries: DicomSeries | null = null;
 let currentVolume: Volume | null = null;
 let currentMeshId: string | null = null;
+let currentSegmentation: SegmentationResult | null = null;
+const structureMeshIds = new Map<number, string>();
+
+// --- Mesh viewer ---
+const meshViewer = new Viewer({
+  container: meshPanel,
+  background: 0x1a1a2e,
+  antialias: true,
+});
+
+// --- Slice viewer ---
+const sliceViewer = new SliceViewer({
+  container: slicePanel,
+  onSliceChange: (event) => {
+    if (!currentVolume) return;
+    const z = event.normalizedPosition * (currentVolume.dimZ - 1);
+    meshViewer.setSlicePlane(z);
+  },
+});
+
+composite.addPanel(sliceViewer);
+composite.addPanel(meshViewer);
 
 // --- Preset thresholds ---
 const PRESETS: Record<string, number> = {
@@ -63,6 +94,7 @@ fileInput.addEventListener("change", async () => {
 async function loadFiles(files: File[]): Promise<void> {
   status.textContent = `Parsing 0/${files.length}...`;
   extractBtn.disabled = true;
+  segmentBtn.disabled = true;
 
   const images: DicomImage[] = [];
   let parsed = 0;
@@ -102,8 +134,9 @@ async function loadFiles(files: File[]): Promise<void> {
 
   currentVolume = volumeFromSeries(currentSeries);
   extractBtn.disabled = false;
+  segmentBtn.disabled = false;
 
-  status.textContent = `Loaded ${images.length} slices (${currentSeries.modality}), ${currentVolume.dimX}x${currentVolume.dimY}x${currentVolume.dimZ} volume. Ready to extract.`;
+  status.textContent = `Loaded ${images.length} slices (${currentSeries.modality}), ${currentVolume.dimX}x${currentVolume.dimY}x${currentVolume.dimZ} volume.`;
 }
 
 // --- Surface extraction ---
@@ -120,8 +153,6 @@ async function runExtraction(): Promise<void> {
 
   status.textContent = `Extracting surface at ${isoValue} HU (step=${step})...`;
   extractBtn.disabled = true;
-
-  // Yield to let status update render
   await new Promise((r) => setTimeout(r, 16));
 
   const t0 = performance.now();
@@ -129,9 +160,7 @@ async function runExtraction(): Promise<void> {
   const elapsed = (performance.now() - t0).toFixed(0);
 
   const triCount = meshData.indices.length / 3;
-  const vertCount = meshData.vertices.length / 3;
 
-  // Remove old mesh
   if (currentMeshId) {
     meshViewer.removeMesh(currentMeshId);
   }
@@ -142,6 +171,137 @@ async function runExtraction(): Promise<void> {
   });
   meshViewer.fitToScene();
 
+  if (currentVolume) {
+    const norm =
+      sliceViewer.sliceCount > 1
+        ? sliceViewer.sliceIndex / (sliceViewer.sliceCount - 1)
+        : 0;
+    meshViewer.setSlicePlane(norm * (currentVolume.dimZ - 1));
+  }
+
   extractBtn.disabled = false;
-  status.textContent = `Extracted in ${elapsed}ms: ${triCount.toLocaleString()} triangles, ${vertCount.toLocaleString()} vertices`;
+  status.textContent = `Extracted in ${elapsed}ms: ${triCount.toLocaleString()} triangles`;
+}
+
+// --- Segmentation ---
+segmentBtn.addEventListener("click", () => {
+  if (!currentVolume) return;
+  runSegmentation();
+});
+
+async function runSegmentation(): Promise<void> {
+  if (!currentVolume) return;
+
+  status.textContent = "Segmenting volume...";
+  segmentBtn.disabled = true;
+  await new Promise((r) => setTimeout(r, 16));
+
+  const t0 = performance.now();
+  currentSegmentation = segmentVolume(currentVolume, { minVoxels: 500 });
+  const elapsed = (performance.now() - t0).toFixed(0);
+
+  // Set contour overlay on slice viewer
+  sliceViewer.setSegmentation(currentSegmentation);
+
+  status.textContent = `Segmented in ${elapsed}ms: ${currentSegmentation.structures.length} structures found. Extracting 3D surfaces...`;
+  await new Promise((r) => setTimeout(r, 16));
+
+  // Extract 3D meshes per structure
+  await extractStructureMeshes(currentSegmentation);
+
+  // Build structure list UI
+  renderStructureList(currentSegmentation.structures);
+
+  segmentBtn.disabled = false;
+  status.textContent = `Segmented: ${currentSegmentation.structures.length} structures`;
+}
+
+async function extractStructureMeshes(seg: SegmentationResult): Promise<void> {
+  // Remove old structure meshes
+  for (const [, meshId] of structureMeshIds) {
+    meshViewer.removeMesh(meshId);
+  }
+  structureMeshIds.clear();
+
+  // Remove the single-threshold mesh if present
+  if (currentMeshId) {
+    meshViewer.removeMesh(currentMeshId);
+    currentMeshId = null;
+  }
+
+  const step = Number(stepSelect.value);
+
+  for (const structure of seg.structures) {
+    // Create a binary volume for this structure
+    const binaryData = new Float32Array(seg.labels.length);
+    for (let i = 0; i < seg.labels.length; i++) {
+      binaryData[i] = seg.labels[i] === structure.id ? 1 : 0;
+    }
+
+    const binaryVolume = new Volume(
+      binaryData,
+      seg.dimX,
+      seg.dimY,
+      seg.dimZ,
+    );
+
+    const meshData = extractSurface(binaryVolume, { isoValue: 0.5, step });
+    if (meshData.indices.length === 0) continue;
+
+    const [r, g, b] = structure.color;
+    const color = (r << 16) | (g << 8) | b;
+
+    const meshId = meshViewer.addMesh(meshData, {
+      color,
+      opacity: 0.7,
+    });
+    structureMeshIds.set(structure.id, meshId);
+
+    // Yield periodically
+    await new Promise((r) => setTimeout(r, 0));
+    status.textContent = `Extracting structure: ${structure.label}...`;
+  }
+
+  meshViewer.fitToScene();
+}
+
+function renderStructureList(structures: Structure[]): void {
+  structuresList.innerHTML = "";
+
+  for (const s of structures) {
+    const item = document.createElement("label");
+    item.className = "structure-item";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = s.visible;
+    checkbox.addEventListener("change", () => {
+      s.visible = checkbox.checked;
+      // Update slice overlay
+      sliceViewer.setStructureVisibility(s.id, checkbox.checked);
+      // Update 3D mesh
+      const meshId = structureMeshIds.get(s.id);
+      if (meshId) {
+        meshViewer.setMeshVisibility(meshId, checkbox.checked);
+      }
+    });
+
+    const swatch = document.createElement("span");
+    swatch.className = "structure-swatch";
+    swatch.style.background = `rgb(${s.color[0]},${s.color[1]},${s.color[2]})`;
+
+    const label = document.createElement("span");
+    label.className = "structure-label";
+    label.textContent = s.label;
+
+    const count = document.createElement("span");
+    count.className = "structure-count";
+    count.textContent = `${(s.voxelCount / 1000).toFixed(0)}k`;
+
+    item.appendChild(checkbox);
+    item.appendChild(swatch);
+    item.appendChild(label);
+    item.appendChild(count);
+    structuresList.appendChild(item);
+  }
 }
