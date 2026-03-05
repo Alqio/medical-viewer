@@ -26,5 +26,11 @@ export default defineConfig(({ command }) => {
   // Dev mode serves the demo page
   return {
     root: "demo",
+    server: {
+      fs: {
+        // Allow serving files from testdata for development
+        allow: [".."],
+      },
+    },
   };
 });

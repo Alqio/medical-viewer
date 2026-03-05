@@ -26,6 +26,8 @@
     "vitest": "^3.0.0"
   },
   "dependencies": {
+    "dcmjs": "^0.50.1",
+    "jpeg-lossless-decoder-js": "^2.1.2",
     "three": "^0.173.0"
   }
 }
