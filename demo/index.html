@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Med Viewer Demo</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: system-ui, sans-serif;
+        background: #111;
+        color: #eee;
+        display: flex;
+        height: 100vh;
+      }
+      #viewer {
+        flex: 1;
+      }
+      #controls {
+        width: 240px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        border-left: 1px solid #333;
+      }
+      button {
+        padding: 8px 12px;
+        background: #2a2a4a;
+        color: #eee;
+        border: 1px solid #444;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #3a3a5a;
+      }
+      label {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="viewer"></div>
+    <div id="controls">
+      <h3>Demo Controls</h3>
+      <button id="btn-fit">Fit to Scene</button>
+      <button id="btn-reset">Reset Camera</button>
+      <label>
+        Opacity
+        <input id="opacity" type="range" min="0" max="1" step="0.05" value="1" />
+      </label>
+      <button id="btn-wireframe">Toggle Wireframe</button>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

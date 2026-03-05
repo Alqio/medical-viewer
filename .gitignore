@@ -1,0 +1,8 @@
+node_modules/
+dist/
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Claude Code local settings
+.thoughts/
