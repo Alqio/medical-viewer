@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CT Volume Viewer</title>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body {
+        font-family: system-ui, sans-serif;
+        background: #111;
+        color: #eee;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      #toolbar {
+        padding: 10px 16px;
+        border-bottom: 1px solid #333;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      #viewers {
+        flex: 1;
+        display: flex;
+        min-height: 0;
+      }
+      #slice-panel, #mesh-panel {
+        flex: 1;
+        position: relative;
+        min-width: 0;
+      }
+      #slice-panel {
+        border-right: 1px solid #333;
+      }
+      .panel-label {
+        position: absolute;
+        bottom: 8px;
+        left: 8px;
+        font: 12px monospace;
+        color: #666;
+        pointer-events: none;
+        z-index: 1;
+      }
+      button {
+        padding: 6px 12px;
+        background: #2a2a4a;
+        color: #eee;
+        border: 1px solid #444;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 13px;
+      }
+      button:hover { background: #3a3a5a; }
+      button:disabled { opacity: 0.4; cursor: default; }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 13px;
+      }
+      #status {
+        font-size: 13px;
+        color: #888;
+      }
+      select {
+        padding: 4px 8px;
+        background: #2a2a4a;
+        color: #eee;
+        border: 1px solid #444;
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="toolbar">
+      <input type="file" id="file-input" multiple accept=".dcm" />
+      <select id="preset">
+        <option value="bone">Bone (300 HU)</option>
+        <option value="soft">Soft Tissue (40 HU)</option>
+        <option value="skin">Skin (-200 HU)</option>
+        <option value="lung">Lung (-500 HU)</option>
+      </select>
+      <label>
+        Threshold
+        <input id="threshold" type="range" min="-1024" max="2000" value="300" />
+        <span id="threshold-val">300</span>
+      </label>
+      <label>
+        Step
+        <select id="step">
+          <option value="1">1 (full)</option>
+          <option value="2" selected>2 (fast)</option>
+          <option value="4">4 (preview)</option>
+        </select>
+      </label>
+      <button id="btn-extract" disabled>Extract Surface</button>
+      <span id="status"></span>
+    </div>
+    <div id="viewers">
+      <div id="slice-panel">
+        <div class="panel-label">Slices (scroll to navigate)</div>
+      </div>
+      <div id="mesh-panel">
+        <div class="panel-label">3D Mesh (orbit / pan / zoom)</div>
+      </div>
+    </div>
+    <script type="module" src="./volume.ts"></script>
+  </body>
+</html>
