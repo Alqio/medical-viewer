@@ -1,0 +1,11 @@
+{
+    "id": 10,
+    "feature": "F3",
+    "name": "GPU ray marching shader",
+    "description": "Implement ray marching in a custom GLSL shader using Three.js RawShaderMaterial. Upload the volume as a 3D texture, cast rays from camera through the bounding box, sample the volume, and accumulate color/opacity. This replaces marching cubes for direct volume visualization.",
+    "priority": 3,
+    "status": "Not started",
+    "effort": 3,
+    "dependencies": [],
+    "created_at": "2026-03-07"
+}

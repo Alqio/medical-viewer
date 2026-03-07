@@ -1,0 +1,11 @@
+{
+    "id": 12,
+    "feature": "F3",
+    "name": "Maximum intensity projection (MIP)",
+    "description": "Add MIP rendering mode to the ray marching shader. Instead of compositing, take the maximum value along each ray. Useful for angiography and lung nodule detection. Also add MinIP mode for airway visualization.",
+    "priority": 1,
+    "status": "Not started",
+    "effort": 1,
+    "dependencies": [10],
+    "created_at": "2026-03-07"
+}

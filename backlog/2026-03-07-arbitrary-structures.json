@@ -1,8 +1,0 @@
-{
-    "id": 2,
-    "name": "Arbitrary structures support",
-    "description": "Add support for arbitrary 3D structures in the viewer, no need to manually define the structures in the code",
-    "priority": "2",
-    "status": "Not started",
-    "effort": "2"
-}

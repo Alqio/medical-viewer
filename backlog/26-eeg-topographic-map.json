@@ -1,0 +1,12 @@
+{
+    "id": 26,
+    "feature": "F8",
+    "name": "EEG/MEG scalp topographic map",
+    "description": "Render interpolated EEG/MEG activity as a heatmap projected onto the 3D scalp surface or as a 2D topographic head plot. Time slider to scrub through epochs. Load data from EDF/BDF files or CSV exports from MNE-Python. Visualize event-related potentials and frequency band power.",
+    "priority": 1,
+    "status": "Not started",
+    "effort": 3,
+    "dependencies": [25],
+    "created_at": "2026-03-07",
+    "architecture_notes": "Two data paths: (1) client-only — load pre-exported CSV/JSON from MNE-Python (channel values per time point), interpolate and render client-side. Good enough for most workflows. (2) with backend — parse raw EDF/BDF server-side via MNE-Python, compute frequency band power, send epochs to client. Source localization (dSPM/MNE inverse) requires backend (#27) + forward model computation."
+}

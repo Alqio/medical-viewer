@@ -1,0 +1,11 @@
+{
+    "id": 29,
+    "feature": "F9",
+    "name": "ML segmentation endpoint",
+    "description": "Backend endpoint that runs neural network segmentation (e.g. SynthSeg for brain parcellation, TotalSegmentator for body CT) on an uploaded volume. Returns a label volume and structure metadata. WebSocket variant for progress reporting on long-running inference. Replaces threshold-based segmentation for tasks that need anatomical accuracy.",
+    "priority": 1,
+    "status": "Not started",
+    "effort": 3,
+    "dependencies": [27],
+    "created_at": "2026-03-07"
+}

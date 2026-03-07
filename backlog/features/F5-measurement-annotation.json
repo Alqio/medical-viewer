@@ -1,0 +1,6 @@
+{
+    "id": "F5",
+    "name": "Measurement and annotation",
+    "description": "Tools for measuring distances, angles, and areas on slices. Persistent annotations that follow the data across views.",
+    "tasks": [15, 16]
+}

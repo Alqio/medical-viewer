@@ -1,0 +1,6 @@
+{
+    "id": "F6",
+    "name": "Application shell and UX",
+    "description": "Navigation, layout management, keyboard shortcuts, and overall application experience. Turn the collection of demos into a cohesive application.",
+    "tasks": [3, 17, 18, 19]
+}

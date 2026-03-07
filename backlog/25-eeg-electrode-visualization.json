@@ -1,0 +1,12 @@
+{
+    "id": 25,
+    "feature": "F8",
+    "name": "EEG/MEG electrode visualization",
+    "description": "Import EEG/MEG electrode positions (from .elc, .sfp, or MNE-Python formats) and render them as 3D markers on the scalp surface or cortical surface. Color electrodes by channel value for a given time point. Supports standard 10-20 system layouts and custom montages.",
+    "priority": 2,
+    "status": "Not started",
+    "effort": 2,
+    "dependencies": [10, 22],
+    "created_at": "2026-03-07",
+    "architecture_notes": "Electrode position files are small text files — parsing is client-side. Rendering as 3D spheres on the scalp mesh is client-side (Three.js). Coloring by channel value for a single time point is client-side. No backend needed for basic electrode visualization. Backend (#27) only needed if loading raw EDF files server-side for preprocessing."
+}

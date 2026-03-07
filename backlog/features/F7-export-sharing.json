@@ -1,0 +1,6 @@
+{
+    "id": "F7",
+    "name": "Export and sharing",
+    "description": "Export screenshots, 3D meshes (STL/OBJ), and segmentation masks. Share viewer state via URL parameters.",
+    "tasks": [20, 21]
+}

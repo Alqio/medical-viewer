@@ -1,0 +1,11 @@
+{
+    "id": 19,
+    "feature": "F6",
+    "name": "Zoom and pan on slice viewer",
+    "description": "Add zoom (scroll or pinch) and pan (middle-click drag) to the 2D slice viewer. Currently slices are always fit-to-container with no way to zoom into a region of interest.",
+    "priority": 2,
+    "status": "Not started",
+    "effort": 1,
+    "dependencies": [],
+    "created_at": "2026-03-07"
+}

@@ -1,0 +1,11 @@
+{
+    "id": 11,
+    "feature": "F3",
+    "name": "Transfer function editor",
+    "description": "UI for editing the transfer function that maps HU values to color and opacity in volume rendering. Histogram of voxel values as background, draggable control points for opacity curve, color gradient editor. Presets for common views (bone, skin, vessels).",
+    "priority": 2,
+    "status": "Not started",
+    "effort": 2,
+    "dependencies": [10],
+    "created_at": "2026-03-07"
+}

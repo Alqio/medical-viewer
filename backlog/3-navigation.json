@@ -1,0 +1,11 @@
+{
+    "id": 3,
+    "feature": "F6",
+    "name": "Navigation between views",
+    "description": "Add navigation bar or routing so users can freely switch between slice viewer, volume viewer, and mesh viewer without reloading or losing state.",
+    "priority": 2,
+    "status": "Not started",
+    "effort": 1,
+    "dependencies": [],
+    "created_at": "2026-03-07"
+}

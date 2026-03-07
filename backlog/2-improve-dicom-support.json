@@ -1,10 +1,13 @@
 {
     "id": 1,
-    "name": "Improve dicom support",
-    "description": "Improve dicom support by adding support for different datasets and modalities",
-    "priority": "2",
+    "feature": "F1",
+    "name": "Improve DICOM transfer syntax support",
+    "description": "Improve DICOM support by adding support for different transfer syntaxes (JPEG Baseline, JPEG 2000, RLE), modalities (CT, MR), and pixel formats (RGB, 8-bit, multi-frame).",
+    "priority": 3,
     "status": "In Progress",
-    "effort": "2",
+    "effort": 2,
+    "dependencies": [],
+    "created_at": "2026-03-07",
     "notes": [
         "Added fallback manual DICOM tag parser for files dcmjs cannot handle",
         "Added JPEG Baseline (1.2.840.10008.1.2.4.50) decompression via browser-native decoder",

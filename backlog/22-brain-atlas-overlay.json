@@ -1,0 +1,12 @@
+{
+    "id": 22,
+    "feature": "F8",
+    "name": "Brain atlas overlay",
+    "description": "Load a standard brain atlas (e.g. AAL, Desikan-Killiany, Harvard-Oxford) and overlay labeled regions on MRI slices and 3D view. Color-coded regions with labels. Click a region to see its name and function. Requires MNI coordinate space registration or pre-segmented atlas volumes.",
+    "priority": 3,
+    "status": "Not started",
+    "effort": 3,
+    "dependencies": [7],
+    "created_at": "2026-03-07",
+    "architecture_notes": "Two-phase approach: (1) client-only — bundle a pre-registered MNI atlas as a static NIfTI/volume file, load and overlay directly. Works for MNI-space data or approximate overlays. (2) with backend (#28) — upload patient MRI, server runs ANTsPy registration, returns transforms to warp atlas into patient space. Phase 1 avoids the backend dependency entirely."
+}

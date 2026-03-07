@@ -1,0 +1,11 @@
+{
+    "id": 15,
+    "feature": "F5",
+    "name": "Distance and angle measurement",
+    "description": "Click two points on a slice to measure distance in mm (using DICOM pixel spacing). Click three points for angle measurement. Measurements persist as overlays and display values on the canvas.",
+    "priority": 2,
+    "status": "Not started",
+    "effort": 2,
+    "dependencies": [],
+    "created_at": "2026-03-07"
+}

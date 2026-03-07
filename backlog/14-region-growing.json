@@ -1,0 +1,11 @@
+{
+    "id": 14,
+    "feature": "F4",
+    "name": "Region growing segmentation",
+    "description": "Click a seed point on a slice, grow the region to connected voxels within a configurable HU tolerance. Semi-automatic alternative to full manual painting. Works well for relatively homogeneous structures.",
+    "priority": 1,
+    "status": "Not started",
+    "effort": 2,
+    "dependencies": [2],
+    "created_at": "2026-03-07"
+}

@@ -1,0 +1,7 @@
+{
+    "id": "F4",
+    "name": "Advanced segmentation",
+    "description": "Extend segmentation beyond fixed HU thresholds. Support arbitrary user-defined structures, manual editing tools, and eventually ML-based segmentation.",
+    "tasks": [2, 13, 14],
+    "architecture_notes": "Tasks #2, #13, #14 are fully client-side. ML segmentation (#29 in F9) requires the backend. Design the segmentation result format (label volume + structure metadata) to be the same regardless of source — threshold, manual paint, or ML — so the rest of the pipeline (contour overlay, 3D mesh extraction, structure list) works identically."
+}

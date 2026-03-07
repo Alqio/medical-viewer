@@ -1,0 +1,6 @@
+{
+    "id": "F1",
+    "name": "Robust DICOM pipeline",
+    "description": "Reliably load, parse, and display DICOM files across transfer syntaxes, modalities, and datasets. Handle series grouping, metadata browsing, and edge cases.",
+    "tasks": [1, 4, 5, 6]
+}

@@ -1,0 +1,11 @@
+{
+    "id": 2,
+    "feature": "F4",
+    "name": "Arbitrary structures support",
+    "description": "Let users define custom HU ranges and labels at runtime instead of hardcoded tissue presets. UI for adding/removing/editing structure definitions with live preview.",
+    "priority": 2,
+    "status": "Not started",
+    "effort": 2,
+    "dependencies": [],
+    "created_at": "2026-03-07"
+}

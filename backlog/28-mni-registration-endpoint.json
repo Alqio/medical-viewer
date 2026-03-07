@@ -1,0 +1,11 @@
+{
+    "id": 28,
+    "feature": "F9",
+    "name": "MNI registration endpoint",
+    "description": "Backend endpoint that accepts a patient MRI volume and registers it to MNI152 space using ANTsPy (affine + SyN nonlinear). Returns the forward/inverse transforms so the frontend can map atlas regions to patient space and display coordinates in MNI. Critical dependency for brain atlas overlay (#22) on patient-specific data.",
+    "priority": 2,
+    "status": "Not started",
+    "effort": 3,
+    "dependencies": [27],
+    "created_at": "2026-03-07"
+}

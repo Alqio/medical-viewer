@@ -1,0 +1,6 @@
+{
+    "id": "F2",
+    "name": "Multi-planar viewing",
+    "description": "View volumes in axial, sagittal, and coronal planes simultaneously. Standard radiology MPR layout with crosshair linking between planes.",
+    "tasks": [7, 8, 9]
+}

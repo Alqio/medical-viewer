@@ -1,0 +1,11 @@
+{
+    "id": 7,
+    "feature": "F2",
+    "name": "Sagittal and coronal slice reconstruction",
+    "description": "Reconstruct and display sagittal (Y-Z) and coronal (X-Z) slices from the volume data. Requires sampling the volume along non-axial planes and rendering to separate SliceViewer instances.",
+    "priority": 3,
+    "status": "Not started",
+    "effort": 2,
+    "dependencies": [],
+    "created_at": "2026-03-07"
+}

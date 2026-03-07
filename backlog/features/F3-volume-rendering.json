@@ -1,0 +1,6 @@
+{
+    "id": "F3",
+    "name": "Direct volume rendering",
+    "description": "GPU-based ray marching for direct volume visualization without mesh extraction. Transfer functions for mapping HU values to color and opacity.",
+    "tasks": [10, 11, 12]
+}

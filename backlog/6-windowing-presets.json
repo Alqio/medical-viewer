@@ -1,0 +1,11 @@
+{
+    "id": 6,
+    "feature": "F1",
+    "name": "Window/level presets",
+    "description": "Predefined window/level presets for common clinical views: lung (W:1500 L:-600), bone (W:2500 L:480), brain (W:80 L:40), abdomen (W:400 L:50), mediastinum (W:350 L:50). Dropdown or keyboard shortcuts to switch between them.",
+    "priority": 2,
+    "status": "Not started",
+    "effort": 1,
+    "dependencies": [],
+    "created_at": "2026-03-07"
+}

@@ -1,0 +1,11 @@
+{
+    "id": 9,
+    "feature": "F2",
+    "name": "Oblique slice reconstruction",
+    "description": "Allow arbitrary oblique plane orientation, not just axis-aligned. User can rotate the slice plane interactively to get custom cross-sections through the volume.",
+    "priority": 1,
+    "status": "Not started",
+    "effort": 3,
+    "dependencies": [7],
+    "created_at": "2026-03-07"
+}

@@ -1,0 +1,11 @@
+{
+    "id": 23,
+    "feature": "F8",
+    "name": "Brain region info panel",
+    "description": "When a brain region is selected (via atlas overlay or click), show an info panel with: region name, Brodmann area, known functions, connectivity summary. Data sourced from a bundled neuroscience knowledge base. Useful for education and surgical planning context.",
+    "priority": 2,
+    "status": "Not started",
+    "effort": 2,
+    "dependencies": [22],
+    "created_at": "2026-03-07"
+}

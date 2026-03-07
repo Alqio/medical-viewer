@@ -1,0 +1,7 @@
+{
+    "id": "F8",
+    "name": "Neuroscience tools",
+    "description": "Features tailored for neuroscience workflows: brain atlas overlays with labeled regions, neuronavigation coordinate systems, and EEG/MEG data integration for multimodal visualization.",
+    "tasks": [22, 23, 24, 25, 26],
+    "architecture_notes": "F8 is the trigger for introducing the backend (F9). However, each task has a client-only phase that delivers value without a server: pre-registered atlas volumes, standard electrode montages, pre-exported EEG data. Design each task to work standalone first, then enhance with backend capabilities. See .thoughts/designs/2026-03-07-client-server-architecture.md for the migration path."
+}

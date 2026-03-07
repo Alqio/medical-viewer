@@ -1,0 +1,11 @@
+{
+    "id": 8,
+    "feature": "F2",
+    "name": "MPR crosshair linking",
+    "description": "Show crosshair lines on each MPR plane indicating the position of the other two planes. Clicking on a plane updates the slice position of the orthogonal views. Standard radiology quad-view layout.",
+    "priority": 2,
+    "status": "Not started",
+    "effort": 2,
+    "dependencies": [7],
+    "created_at": "2026-03-07"
+}

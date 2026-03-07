@@ -1,0 +1,11 @@
+{
+    "id": 18,
+    "feature": "F6",
+    "name": "Keyboard shortcuts",
+    "description": "Keyboard shortcuts for common actions: scroll slices (arrow keys), reset window/level (R), toggle fullscreen (F), switch presets (1-5), zoom (+ / -). Discoverable via help overlay (? key).",
+    "priority": 1,
+    "status": "Not started",
+    "effort": 1,
+    "dependencies": [17],
+    "created_at": "2026-03-07"
+}

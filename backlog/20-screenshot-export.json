@@ -1,0 +1,11 @@
+{
+    "id": 20,
+    "feature": "F7",
+    "name": "Screenshot and image export",
+    "description": "Export current view as PNG/JPEG. Capture from both 2D slice viewer and 3D viewer. Include option to overlay annotations and measurements. Copy to clipboard or download.",
+    "priority": 1,
+    "status": "Not started",
+    "effort": 1,
+    "dependencies": [],
+    "created_at": "2026-03-07"
+}

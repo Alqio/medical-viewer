@@ -1,0 +1,11 @@
+{
+    "id": 17,
+    "feature": "F6",
+    "name": "Unified application layout",
+    "description": "Replace separate demo HTML pages with a single-page application. Toolbar at the top, resizable panel layout, sidebar for controls. Drag-and-drop file loading that works globally.",
+    "priority": 3,
+    "status": "Not started",
+    "effort": 2,
+    "dependencies": [3],
+    "created_at": "2026-03-07"
+}

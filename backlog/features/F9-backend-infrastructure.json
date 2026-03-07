@@ -1,0 +1,6 @@
+{
+    "id": "F9",
+    "name": "Backend infrastructure",
+    "description": "Optional Python backend (FastAPI) for compute-heavy operations the browser can't handle: MNI registration, ML segmentation, EEG/MEG source localization, PACS connectivity. The frontend must always degrade gracefully without it. See design doc: .thoughts/designs/2026-03-07-client-server-architecture.md",
+    "tasks": [27, 28, 29]
+}

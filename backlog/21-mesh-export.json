@@ -1,0 +1,11 @@
+{
+    "id": 21,
+    "feature": "F7",
+    "name": "3D mesh export (STL/OBJ)",
+    "description": "Export extracted surfaces and segmentation meshes as STL or OBJ files for 3D printing or use in other software. Include per-structure export and combined export options.",
+    "priority": 1,
+    "status": "Not started",
+    "effort": 1,
+    "dependencies": [],
+    "created_at": "2026-03-07"
+}
