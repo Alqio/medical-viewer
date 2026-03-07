@@ -1,12 +1,15 @@
-import { SliceViewer, parseDicomFile, buildSeries } from "../src/index";
-import type { DicomImage } from "../src/index";
+import { SliceViewer, parseDicomFile, groupIntoSeries } from "../src/index";
+import type { DicomImage, DicomSeries } from "../src/index";
 
 const container = document.getElementById("viewer")!;
 const viewer = new SliceViewer({ container });
 
 const fileInput = document.getElementById("file-input") as HTMLInputElement;
 const dropZone = document.getElementById("drop-zone")!;
+const seriesPicker = document.getElementById("series-picker") as HTMLSelectElement;
 const progress = document.getElementById("progress")!;
+
+let allSeriesList: DicomSeries[] = [];
 
 // Prevent default drag behavior on the whole page
 document.addEventListener("dragover", (e) => e.preventDefault());
@@ -73,8 +76,17 @@ fileInput.addEventListener("change", async () => {
   }
 });
 
+// Series picker
+seriesPicker.addEventListener("change", () => {
+  const idx = Number(seriesPicker.value);
+  if (idx >= 0 && idx < allSeriesList.length) {
+    selectSeries(allSeriesList[idx]);
+  }
+});
+
 async function loadFiles(files: File[]): Promise<void> {
   progress.textContent = `Parsing 0/${files.length} files...`;
+  seriesPicker.style.display = "none";
 
   const images: DicomImage[] = [];
   let parsed = 0;
@@ -110,9 +122,28 @@ async function loadFiles(files: File[]): Promise<void> {
     return;
   }
 
-  const series = buildSeries(images);
+  // Group into series
+  allSeriesList = groupIntoSeries(images);
+
+  if (allSeriesList.length > 1) {
+    seriesPicker.innerHTML = "";
+    for (let i = 0; i < allSeriesList.length; i++) {
+      const opt = document.createElement("option");
+      opt.value = String(i);
+      opt.textContent = allSeriesList[i].label;
+      seriesPicker.appendChild(opt);
+    }
+    seriesPicker.style.display = "";
+    progress.textContent = `Found ${allSeriesList.length} series from ${images.length} files. Select a series.`;
+  }
+
+  // Auto-select the first (largest) series
+  selectSeries(allSeriesList[0]);
+}
+
+function selectSeries(series: DicomSeries): void {
   viewer.setSeries(series);
-  progress.textContent = `Loaded ${images.length} slices (${series.modality})`;
+  progress.textContent = `${series.label}`;
 }
 
 // Also support loading from testdata via URL for convenience during dev

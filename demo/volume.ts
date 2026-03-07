@@ -3,7 +3,7 @@ import {
   SliceViewer,
   CompositeViewer,
   parseDicomFile,
-  buildSeries,
+  groupIntoSeries,
   volumeFromSeries,
   extractSurface,
   segmentVolume,
@@ -18,6 +18,7 @@ import type {
 
 // --- UI Elements ---
 const fileInput = document.getElementById("file-input") as HTMLInputElement;
+const seriesPicker = document.getElementById("series-picker") as HTMLSelectElement;
 const presetSelect = document.getElementById("preset") as HTMLSelectElement;
 const thresholdSlider = document.getElementById("threshold") as HTMLInputElement;
 const thresholdVal = document.getElementById("threshold-val")!;
@@ -38,6 +39,7 @@ const composite = new CompositeViewer({
 });
 
 // --- State ---
+let allSeriesList: DicomSeries[] = [];
 let currentSeries: DicomSeries | null = null;
 let currentVolume: Volume | null = null;
 let currentMeshId: string | null = null;
@@ -84,6 +86,14 @@ thresholdSlider.addEventListener("input", () => {
   thresholdVal.textContent = thresholdSlider.value;
 });
 
+// --- Series picker ---
+seriesPicker.addEventListener("change", () => {
+  const idx = Number(seriesPicker.value);
+  if (idx >= 0 && idx < allSeriesList.length) {
+    selectSeries(allSeriesList[idx]);
+  }
+});
+
 // --- File loading ---
 fileInput.addEventListener("change", async () => {
   const files = Array.from(fileInput.files ?? []);
@@ -95,6 +105,7 @@ async function loadFiles(files: File[]): Promise<void> {
   status.textContent = `Parsing 0/${files.length}...`;
   extractBtn.disabled = true;
   segmentBtn.disabled = true;
+  seriesPicker.style.display = "none";
 
   const images: DicomImage[] = [];
   let parsed = 0;
@@ -126,17 +137,55 @@ async function loadFiles(files: File[]): Promise<void> {
     return;
   }
 
-  currentSeries = buildSeries(images);
+  // Group into series
+  allSeriesList = groupIntoSeries(images);
+
+  if (allSeriesList.length > 1) {
+    // Show series picker
+    seriesPicker.innerHTML = "";
+    for (let i = 0; i < allSeriesList.length; i++) {
+      const opt = document.createElement("option");
+      opt.value = String(i);
+      opt.textContent = allSeriesList[i].label;
+      seriesPicker.appendChild(opt);
+    }
+    seriesPicker.style.display = "";
+    status.textContent = `Found ${allSeriesList.length} series from ${images.length} files. Select a series.`;
+  }
+
+  // Auto-select the first (largest) series
+  selectSeries(allSeriesList[0]);
+}
+
+async function selectSeries(series: DicomSeries): Promise<void> {
+  // Clear previous state
+  clearMeshes();
+  currentSegmentation = null;
+  sliceViewer.setSegmentation(null);
+  structuresList.innerHTML = "Load data and click Segment";
+
+  currentSeries = series;
   sliceViewer.setSeries(currentSeries);
 
-  status.textContent = `Building volume from ${images.length} slices...`;
+  status.textContent = `Building volume from ${series.images.length} slices (${series.label})...`;
   await new Promise((r) => setTimeout(r, 0));
 
   currentVolume = volumeFromSeries(currentSeries);
   extractBtn.disabled = false;
   segmentBtn.disabled = false;
 
-  status.textContent = `Loaded ${images.length} slices (${currentSeries.modality}), ${currentVolume.dimX}x${currentVolume.dimY}x${currentVolume.dimZ} volume.`;
+  status.textContent = `${series.label} — ${currentVolume.dimX}×${currentVolume.dimY}×${currentVolume.dimZ} volume`;
+}
+
+function clearMeshes(): void {
+  for (const [, meshId] of structureMeshIds) {
+    meshViewer.removeMesh(meshId);
+  }
+  structureMeshIds.clear();
+  if (currentMeshId) {
+    meshViewer.removeMesh(currentMeshId);
+    currentMeshId = null;
+  }
 }
 
 // --- Surface extraction ---
@@ -217,17 +266,7 @@ async function runSegmentation(): Promise<void> {
 }
 
 async function extractStructureMeshes(seg: SegmentationResult): Promise<void> {
-  // Remove old structure meshes
-  for (const [, meshId] of structureMeshIds) {
-    meshViewer.removeMesh(meshId);
-  }
-  structureMeshIds.clear();
-
-  // Remove the single-threshold mesh if present
-  if (currentMeshId) {
-    meshViewer.removeMesh(currentMeshId);
-    currentMeshId = null;
-  }
+  clearMeshes();
 
   const step = Number(stepSelect.value);
 

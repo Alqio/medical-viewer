@@ -64,8 +64,10 @@
       <div id="drop-zone">
         Drop DICOM folder here<br>or
         <br><br>
-        <input type="file" id="file-input" multiple accept=".dcm" />
+        <input type="file" id="file-input" multiple accept=".dcm" webkitdirectory />
       </div>
+
+      <select id="series-picker" style="display:none; width:100%;"></select>
 
       <div id="progress"></div>
 

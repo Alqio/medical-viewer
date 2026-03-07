@@ -127,6 +127,9 @@ interface ManualParseResult {
   sliceLocation: number;
   instanceNumber: number;
   patientName: string;
+  patientId: string;
+  studyInstanceUID: string;
+  seriesInstanceUID: string;
   studyDescription: string;
   seriesDescription: string;
   modality: string;
@@ -200,6 +203,9 @@ function manualParseDicom(arrayBuffer: ArrayBuffer): ManualParseResult {
     sliceLocation: 0,
     instanceNumber: 0,
     patientName: "",
+    patientId: "",
+    studyInstanceUID: "",
+    seriesInstanceUID: "",
     studyDescription: "",
     seriesDescription: "",
     modality: "",
@@ -248,6 +254,15 @@ function manualParseDicom(arrayBuffer: ArrayBuffer): ManualParseResult {
         break;
       case 0x00100010: // PatientName
         result.patientName = readStringValue(view, tag.valueOffset, tag.valueLength);
+        break;
+      case 0x00100020: // PatientID
+        result.patientId = readStringValue(view, tag.valueOffset, tag.valueLength);
+        break;
+      case 0x0020000D: // StudyInstanceUID
+        result.studyInstanceUID = readStringValue(view, tag.valueOffset, tag.valueLength);
+        break;
+      case 0x0020000E: // SeriesInstanceUID
+        result.seriesInstanceUID = readStringValue(view, tag.valueOffset, tag.valueLength);
         break;
       case 0x00200013: // InstanceNumber
         result.instanceNumber = parseInt(readStringValue(view, tag.valueOffset, tag.valueLength)) || 0;
@@ -466,6 +481,9 @@ export async function parseDicomFile(arrayBuffer: ArrayBuffer): Promise<DicomIma
     sliceLocation: manual.sliceLocation,
     instanceNumber: manual.instanceNumber,
     patientName: manual.patientName,
+    patientId: manual.patientId,
+    studyInstanceUID: manual.studyInstanceUID,
+    seriesInstanceUID: manual.seriesInstanceUID,
     studyDescription: manual.studyDescription,
     seriesDescription: manual.seriesDescription,
     modality: manual.modality,
@@ -525,6 +543,9 @@ function parseDicomFileFromDataset(
     sliceLocation: getNumber(dataset, "SliceLocation", 0),
     instanceNumber: getNumber(dataset, "InstanceNumber", 0),
     patientName: getString(dataset, "PatientName", ""),
+    patientId: getString(dataset, "PatientID", ""),
+    studyInstanceUID: getString(dataset, "StudyInstanceUID", ""),
+    seriesInstanceUID: getString(dataset, "SeriesInstanceUID", ""),
     studyDescription: getString(dataset, "StudyDescription", ""),
     seriesDescription: getString(dataset, "SeriesDescription", ""),
     modality: getString(dataset, "Modality", ""),
@@ -537,21 +558,120 @@ function parseDicomFileFromDataset(
   };
 }
 
-export function buildSeries(images: DicomImage[]): DicomSeries {
-  // Sort by instance number, then by slice location as fallback
-  const sorted = [...images].sort((a, b) => {
+/** Heuristic key for grouping when UIDs are missing or unreliable */
+function heuristicKey(img: DicomImage): string {
+  const patient = img.patientId || img.patientName || "unknown";
+  return `${patient}|${img.modality}|${img.rows}x${img.columns}|${img.samplesPerPixel}ch`;
+}
+
+function buildSeriesLabel(first: DicomImage, count: number): string {
+  const parts: string[] = [];
+  if (first.patientId) parts.push(first.patientId);
+  else if (first.patientName) parts.push(first.patientName);
+  if (first.modality) parts.push(first.modality);
+  if (first.seriesDescription) parts.push(first.seriesDescription);
+  else if (first.studyDescription) parts.push(first.studyDescription);
+  parts.push(`${first.columns}×${first.rows}`);
+  parts.push(`${count} slices`);
+  return parts.join(" · ");
+}
+
+function sortImages(images: DicomImage[]): DicomImage[] {
+  return [...images].sort((a, b) => {
     if (a.instanceNumber !== b.instanceNumber) {
       return a.instanceNumber - b.instanceNumber;
     }
     return a.sliceLocation - b.sliceLocation;
   });
+}
 
+/**
+ * Build a single series from images (legacy API — assumes all images belong together).
+ */
+export function buildSeries(images: DicomImage[]): DicomSeries {
+  const sorted = sortImages(images);
   const first = sorted[0];
+  const key = first ? (first.seriesInstanceUID || heuristicKey(first)) : "";
   return {
     images: sorted,
+    seriesKey: key,
     modality: first?.modality ?? "",
     patientName: first?.patientName ?? "",
+    patientId: first?.patientId ?? "",
+    studyInstanceUID: first?.studyInstanceUID ?? "",
+    seriesInstanceUID: first?.seriesInstanceUID ?? "",
     studyDescription: first?.studyDescription ?? "",
     seriesDescription: first?.seriesDescription ?? "",
+    label: first ? buildSeriesLabel(first, sorted.length) : "Empty",
   };
+}
+
+function groupBy(images: DicomImage[], keyFn: (img: DicomImage) => string): Map<string, DicomImage[]> {
+  const groups = new Map<string, DicomImage[]>();
+  for (const img of images) {
+    const key = keyFn(img);
+    let group = groups.get(key);
+    if (!group) {
+      group = [];
+      groups.set(key, group);
+    }
+    group.push(img);
+  }
+  return groups;
+}
+
+function buildSeriesList(groups: Map<string, DicomImage[]>): DicomSeries[] {
+  const seriesList: DicomSeries[] = [];
+  for (const [key, groupImages] of groups) {
+    const sorted = sortImages(groupImages);
+    const first = sorted[0];
+    seriesList.push({
+      images: sorted,
+      seriesKey: key,
+      modality: first.modality,
+      patientName: first.patientName,
+      patientId: first.patientId,
+      studyInstanceUID: first.studyInstanceUID,
+      seriesInstanceUID: first.seriesInstanceUID,
+      studyDescription: first.studyDescription,
+      seriesDescription: first.seriesDescription,
+      label: buildSeriesLabel(first, sorted.length),
+    });
+  }
+  seriesList.sort((a, b) => b.images.length - a.images.length);
+  return seriesList;
+}
+
+/**
+ * Group images into multiple series.
+ *
+ * Strategy:
+ * 1. Try grouping by SeriesInstanceUID
+ * 2. If UIDs are unreliable (>50% of groups are singletons), fall back to
+ *    heuristic grouping by patient + modality + dimensions
+ *
+ * Returns series sorted by slice count (largest first).
+ */
+export function groupIntoSeries(images: DicomImage[]): DicomSeries[] {
+  // First pass: group by SeriesInstanceUID
+  const hasUIDs = images.filter((img) => img.seriesInstanceUID);
+
+  if (hasUIDs.length > 0) {
+    const uidGroups = groupBy(images, (img) =>
+      img.seriesInstanceUID || `no-uid:${heuristicKey(img)}`,
+    );
+
+    // Check if UIDs are reliable (not all singletons)
+    const singletons = [...uidGroups.values()].filter((g) => g.length === 1).length;
+    const singletonRatio = singletons / uidGroups.size;
+
+    if (singletonRatio <= 0.5) {
+      // UIDs are reliable — use them
+      return buildSeriesList(uidGroups);
+    }
+  }
+
+  // Fallback: heuristic grouping
+  const heuristicGroups = groupBy(images, heuristicKey);
+  return buildSeriesList(heuristicGroups);
 }

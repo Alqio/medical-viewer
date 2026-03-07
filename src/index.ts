@@ -7,7 +7,7 @@ export type { MeshData, MeshOptions, ViewerOptions } from "./types";
 export { SliceViewer } from "./slice/SliceViewer";
 export type { SliceViewerOptions, SliceChangeEvent } from "./slice/SliceViewer";
 
-export { parseDicomFile, buildSeries } from "./dicom/DicomParser";
+export { parseDicomFile, buildSeries, groupIntoSeries } from "./dicom/DicomParser";
 export type { DicomImage, DicomSeries } from "./dicom/types";
 
 export { Volume, volumeFromSeries } from "./volume/Volume";

@@ -100,7 +100,8 @@
   </head>
   <body>
     <div id="toolbar">
-      <input type="file" id="file-input" multiple accept=".dcm" />
+      <input type="file" id="file-input" multiple accept=".dcm" webkitdirectory />
+      <select id="series-picker" style="display:none; max-width: 300px;"></select>
       <button id="btn-segment" disabled>Segment</button>
       <select id="preset">
         <option value="bone">Bone (300 HU)</option>

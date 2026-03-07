@@ -12,6 +12,9 @@ export interface DicomImage {
   sliceLocation: number;
   instanceNumber: number;
   patientName: string;
+  patientId: string;
+  studyInstanceUID: string;
+  seriesInstanceUID: string;
   studyDescription: string;
   seriesDescription: string;
   modality: string; // CT, MR, etc.
@@ -21,8 +24,14 @@ export interface DicomImage {
 
 export interface DicomSeries {
   images: DicomImage[];
+  seriesKey: string;
   modality: string;
   patientName: string;
+  patientId: string;
+  studyInstanceUID: string;
+  seriesInstanceUID: string;
   studyDescription: string;
   seriesDescription: string;
+  /** Human-readable label for series picker UI */
+  label: string;
 }
