@@ -87,7 +87,7 @@ async function loadFiles(files: File[]): Promise<void> {
       batch.map(async (file) => {
         const buffer = await file.arrayBuffer();
         try {
-          return parseDicomFile(buffer);
+          return await parseDicomFile(buffer);
         } catch (err) {
           console.warn(`Failed to parse ${file.name}:`, err);
           return null;

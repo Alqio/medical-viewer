@@ -10,6 +10,12 @@ const JPEG_LOSSLESS_UIDS = [
   "1.2.840.10008.1.2.4.70", // JPEG Lossless, Non-Hierarchical, First-Order Prediction
 ];
 
+// JPEG Baseline/Extended transfer syntaxes
+const JPEG_BASELINE_UIDS = [
+  "1.2.840.10008.1.2.4.50", // JPEG Baseline (Process 1)
+  "1.2.840.10008.1.2.4.51", // JPEG Extended (Process 2 & 4)
+];
+
 function getTag(dataset: Record<string, unknown>, keyword: string): unknown {
   return dataset[keyword];
 }
@@ -77,7 +83,8 @@ function extractPixelData(
     buffer = pixelDataRaw as ArrayBuffer;
   }
 
-  const expectedBytes = rows * columns * (bitsAllocated / 8);
+  const samplesPerPixel = getNumber(dataset, "SamplesPerPixel", 1);
+  const expectedBytes = rows * columns * samplesPerPixel * (bitsAllocated / 8);
   if (buffer.byteLength < expectedBytes) {
     throw new Error(
       `PixelData too small: got ${buffer.byteLength} bytes, expected ${expectedBytes}. ` +
@@ -102,11 +109,375 @@ function asTypedPixels(
   return new Uint16Array(buffer);
 }
 
-export function parseDicomFile(arrayBuffer: ArrayBuffer): DicomImage {
-  const dicomDict = DicomMessage.readFile(arrayBuffer);
-  const transferSyntax = getTransferSyntax(dicomDict);
-  const dataset = DicomMetaDictionary.naturalizeDataset(dicomDict.dict);
+// --- Fallback manual DICOM parser for files dcmjs can't handle ---
 
+interface ManualParseResult {
+  transferSyntax: string;
+  rows: number;
+  columns: number;
+  bitsAllocated: number;
+  bitsStored: number;
+  pixelRepresentation: number;
+  samplesPerPixel: number;
+  photometricInterpretation: string;
+  rescaleSlope: number;
+  rescaleIntercept: number;
+  windowCenter: number;
+  windowWidth: number;
+  sliceLocation: number;
+  instanceNumber: number;
+  patientName: string;
+  studyDescription: string;
+  seriesDescription: string;
+  modality: string;
+  pixelDataFrames: ArrayBuffer[];
+}
+
+function readExplicitVRTag(view: DataView, offset: number): {
+  group: number;
+  element: number;
+  vr: string;
+  valueOffset: number;
+  valueLength: number;
+  nextOffset: number;
+} | null {
+  if (offset + 8 > view.byteLength) return null;
+
+  const group = view.getUint16(offset, true);
+  const element = view.getUint16(offset + 2, true);
+  const vr = String.fromCharCode(view.getUint8(offset + 4), view.getUint8(offset + 5));
+
+  // Check if VR is valid ASCII letters
+  const isValidVR = /^[A-Z]{2}$/.test(vr);
+  if (!isValidVR) return null;
+
+  // Long-form VRs: OB, OD, OF, OL, OW, SQ, UC, UN, UR, UT
+  const longVRs = ["OB", "OD", "OF", "OL", "OW", "SQ", "UC", "UN", "UR", "UT"];
+  if (longVRs.includes(vr)) {
+    if (offset + 12 > view.byteLength) return null;
+    const valueLength = view.getUint32(offset + 8, true);
+    return { group, element, vr, valueOffset: offset + 12, valueLength, nextOffset: offset + 12 + (valueLength === 0xFFFFFFFF ? 0 : valueLength) };
+  }
+
+  const valueLength = view.getUint16(offset + 6, true);
+  return { group, element, vr, valueOffset: offset + 8, valueLength, nextOffset: offset + 8 + valueLength };
+}
+
+function readStringValue(view: DataView, offset: number, length: number): string {
+  const bytes = new Uint8Array(view.buffer, view.byteOffset + offset, length);
+  let str = "";
+  for (let i = 0; i < bytes.length; i++) {
+    if (bytes[i] === 0) break;
+    str += String.fromCharCode(bytes[i]);
+  }
+  return str.trim();
+}
+
+function manualParseDicom(arrayBuffer: ArrayBuffer): ManualParseResult {
+  const view = new DataView(arrayBuffer);
+
+  // Verify DICM magic at offset 128
+  const magic = String.fromCharCode(
+    view.getUint8(128), view.getUint8(129), view.getUint8(130), view.getUint8(131),
+  );
+  if (magic !== "DICM") {
+    throw new Error("Not a valid DICOM file (no DICM magic)");
+  }
+
+  const result: ManualParseResult = {
+    transferSyntax: "",
+    rows: 0,
+    columns: 0,
+    bitsAllocated: 16,
+    bitsStored: 16,
+    pixelRepresentation: 0,
+    samplesPerPixel: 1,
+    photometricInterpretation: "MONOCHROME2",
+    rescaleSlope: 1,
+    rescaleIntercept: 0,
+    windowCenter: 0,
+    windowWidth: 0,
+    sliceLocation: 0,
+    instanceNumber: 0,
+    patientName: "",
+    studyDescription: "",
+    seriesDescription: "",
+    modality: "",
+    pixelDataFrames: [],
+  };
+
+  // Parse meta header (group 0002) to get length and transfer syntax
+  let offset = 132;
+
+  // First tag should be (0002,0000) FileMetaInformationGroupLength
+  const firstTag = readExplicitVRTag(view, offset);
+  if (!firstTag || firstTag.group !== 0x0002 || firstTag.element !== 0x0000) {
+    throw new Error("Missing FileMetaInformationGroupLength");
+  }
+
+  offset = firstTag.nextOffset;
+
+  // Parse meta header tags — scan until we leave group 0002
+  // (don't trust FileMetaInformationGroupLength, it's often wrong)
+  while (offset < view.byteLength) {
+    const tag = readExplicitVRTag(view, offset);
+    if (!tag || tag.group !== 0x0002) break;
+
+    if (tag.element === 0x0010) {
+      result.transferSyntax = readStringValue(view, tag.valueOffset, tag.valueLength);
+    }
+    offset = tag.nextOffset;
+  }
+
+  // Parse dataset tags
+  while (offset < view.byteLength) {
+    const tag = readExplicitVRTag(view, offset);
+    if (!tag) break;
+
+    const tagId = (tag.group << 16) | tag.element;
+
+    switch (tagId) {
+      case 0x00080060: // Modality
+        result.modality = readStringValue(view, tag.valueOffset, tag.valueLength);
+        break;
+      case 0x00081030: // StudyDescription
+        result.studyDescription = readStringValue(view, tag.valueOffset, tag.valueLength);
+        break;
+      case 0x0008103E: // SeriesDescription
+        result.seriesDescription = readStringValue(view, tag.valueOffset, tag.valueLength);
+        break;
+      case 0x00100010: // PatientName
+        result.patientName = readStringValue(view, tag.valueOffset, tag.valueLength);
+        break;
+      case 0x00200013: // InstanceNumber
+        result.instanceNumber = parseInt(readStringValue(view, tag.valueOffset, tag.valueLength)) || 0;
+        break;
+      case 0x00201041: // SliceLocation
+        result.sliceLocation = parseFloat(readStringValue(view, tag.valueOffset, tag.valueLength)) || 0;
+        break;
+      case 0x00280002: // SamplesPerPixel
+        result.samplesPerPixel = view.getUint16(tag.valueOffset, true);
+        break;
+      case 0x00280004: // PhotometricInterpretation
+        result.photometricInterpretation = readStringValue(view, tag.valueOffset, tag.valueLength);
+        break;
+      case 0x00280010: // Rows
+        result.rows = view.getUint16(tag.valueOffset, true);
+        break;
+      case 0x00280011: // Columns
+        result.columns = view.getUint16(tag.valueOffset, true);
+        break;
+      case 0x00280100: // BitsAllocated
+        result.bitsAllocated = view.getUint16(tag.valueOffset, true);
+        break;
+      case 0x00280101: // BitsStored
+        result.bitsStored = view.getUint16(tag.valueOffset, true);
+        break;
+      case 0x00280103: // PixelRepresentation
+        result.pixelRepresentation = view.getUint16(tag.valueOffset, true);
+        break;
+      case 0x00281050: // WindowCenter
+        result.windowCenter = parseFloat(readStringValue(view, tag.valueOffset, tag.valueLength)) || 0;
+        break;
+      case 0x00281051: // WindowWidth
+        result.windowWidth = parseFloat(readStringValue(view, tag.valueOffset, tag.valueLength)) || 0;
+        break;
+      case 0x00281052: // RescaleIntercept
+        result.rescaleIntercept = parseFloat(readStringValue(view, tag.valueOffset, tag.valueLength)) || 0;
+        break;
+      case 0x00281053: // RescaleSlope
+        result.rescaleSlope = parseFloat(readStringValue(view, tag.valueOffset, tag.valueLength)) || 1;
+        break;
+      case 0x7FE00010: // PixelData
+        if (tag.valueLength === 0xFFFFFFFF) {
+          // Encapsulated pixel data — parse item sequence
+          result.pixelDataFrames = parseEncapsulatedPixelData(view, tag.valueOffset);
+        } else {
+          result.pixelDataFrames = [arrayBuffer.slice(tag.valueOffset, tag.valueOffset + tag.valueLength)];
+        }
+        // PixelData is typically the last meaningful tag
+        offset = view.byteLength; // stop parsing
+        continue;
+    }
+
+    offset = tag.nextOffset;
+    if (tag.valueLength === 0xFFFFFFFF) {
+      // Undefined length — skip to next tag we can parse
+      break;
+    }
+  }
+
+  return result;
+}
+
+function parseEncapsulatedPixelData(view: DataView, offset: number): ArrayBuffer[] {
+  const frames: ArrayBuffer[] = [];
+
+  while (offset + 8 <= view.byteLength) {
+    const itemTag = view.getUint16(offset, true);
+    const itemElement = view.getUint16(offset + 2, true);
+    const itemLength = view.getUint32(offset + 4, true);
+    offset += 8;
+
+    // Sequence delimiter (FFFE,E0DD)
+    if (itemTag === 0xFFFE && itemElement === 0xE0DD) break;
+
+    // Item tag (FFFE,E000)
+    if (itemTag === 0xFFFE && itemElement === 0xE000) {
+      if (itemLength > 0 && offset + itemLength <= view.byteLength) {
+        // Skip the first empty item (Basic Offset Table)
+        if (itemLength > 0) {
+          const start = view.byteOffset + offset;
+          frames.push((view.buffer as ArrayBuffer).slice(start, start + itemLength));
+        }
+        offset += itemLength;
+      }
+    }
+  }
+
+  // The first frame is often the Basic Offset Table (empty or offsets)
+  // If first frame is small (< 100 bytes) and we have more frames, it's likely the BOT
+  if (frames.length > 1 && frames[0].byteLength < 100) {
+    frames.shift();
+  }
+
+  return frames;
+}
+
+/** Decode a JPEG frame using the browser's native decoder */
+async function decodeJpegFrame(
+  jpegData: ArrayBuffer,
+  rows: number,
+  columns: number,
+  samplesPerPixel: number,
+): Promise<Uint8Array> {
+  const blob = new Blob([jpegData], { type: "image/jpeg" });
+  const bitmap = await createImageBitmap(blob);
+
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(bitmap, 0, 0);
+  bitmap.close();
+
+  const imageData = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+  const rgba = imageData.data;
+
+  if (samplesPerPixel === 3) {
+    // Extract RGB from RGBA
+    const rgb = new Uint8Array(bitmap.width * bitmap.height * 3);
+    for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) {
+      rgb[j] = rgba[i];
+      rgb[j + 1] = rgba[i + 1];
+      rgb[j + 2] = rgba[i + 2];
+    }
+    return rgb;
+  }
+
+  // Grayscale: take the red channel
+  const gray = new Uint8Array(bitmap.width * bitmap.height);
+  for (let i = 0, j = 0; i < rgba.length; i += 4, j++) {
+    gray[j] = rgba[i];
+  }
+  return gray;
+}
+
+// --- Main parse function (now async for JPEG Baseline support) ---
+
+export async function parseDicomFile(arrayBuffer: ArrayBuffer): Promise<DicomImage> {
+  // First try dcmjs
+  let dataset: Record<string, unknown> | null = null;
+  let transferSyntax = "";
+
+  try {
+    const dicomDict = DicomMessage.readFile(arrayBuffer);
+    transferSyntax = getTransferSyntax(dicomDict);
+    const ds = DicomMetaDictionary.naturalizeDataset(dicomDict.dict);
+
+    // Check if dcmjs actually extracted meaningful data
+    if (ds.Rows !== undefined && ds.Columns !== undefined) {
+      dataset = ds;
+    }
+  } catch {
+    // dcmjs failed — will use manual parser
+  }
+
+  // dcmjs succeeded and it's not JPEG Baseline — use the old path
+  if (dataset && !JPEG_BASELINE_UIDS.includes(transferSyntax)) {
+    return parseDicomFileFromDataset(dataset, transferSyntax);
+  }
+
+  // Fallback: manual parser
+  const manual = manualParseDicom(arrayBuffer);
+  transferSyntax = manual.transferSyntax;
+
+  const isJpegBaseline = JPEG_BASELINE_UIDS.includes(transferSyntax);
+  const isJpegLossless = JPEG_LOSSLESS_UIDS.includes(transferSyntax);
+
+  let pixels: Int16Array | Uint16Array | Uint8Array;
+
+  if (isJpegBaseline && manual.pixelDataFrames.length > 0) {
+    pixels = await decodeJpegFrame(
+      manual.pixelDataFrames[0],
+      manual.rows,
+      manual.columns,
+      manual.samplesPerPixel,
+    );
+  } else if (isJpegLossless && manual.pixelDataFrames.length > 0) {
+    const decoder = new JpegLosslessDecoder();
+    const decoded = decoder.decode(manual.pixelDataFrames[0]);
+    pixels = asTypedPixels(decoded.buffer as ArrayBuffer, manual.bitsAllocated, manual.pixelRepresentation);
+  } else if (manual.pixelDataFrames.length > 0) {
+    pixels = asTypedPixels(manual.pixelDataFrames[0], manual.bitsAllocated, manual.pixelRepresentation);
+  } else {
+    throw new Error("No pixel data found in DICOM file");
+  }
+
+  // Compute window if missing
+  let { windowCenter, windowWidth } = manual;
+  if (windowWidth === 0) {
+    if (manual.samplesPerPixel === 3) {
+      // RGB: default window for 8-bit
+      windowCenter = 128;
+      windowWidth = 256;
+    } else {
+      let min = Infinity;
+      let max = -Infinity;
+      for (let i = 0; i < pixels.length; i++) {
+        const v = pixels[i] * manual.rescaleSlope + manual.rescaleIntercept;
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+      windowCenter = (min + max) / 2;
+      windowWidth = max - min || 1;
+    }
+  }
+
+  return {
+    pixels,
+    rows: manual.rows,
+    columns: manual.columns,
+    bitsAllocated: manual.bitsAllocated,
+    bitsStored: manual.bitsStored,
+    pixelRepresentation: manual.pixelRepresentation,
+    rescaleSlope: manual.rescaleSlope,
+    rescaleIntercept: manual.rescaleIntercept,
+    windowCenter,
+    windowWidth,
+    sliceLocation: manual.sliceLocation,
+    instanceNumber: manual.instanceNumber,
+    patientName: manual.patientName,
+    studyDescription: manual.studyDescription,
+    seriesDescription: manual.seriesDescription,
+    modality: manual.modality,
+    photometricInterpretation: manual.photometricInterpretation,
+    samplesPerPixel: manual.samplesPerPixel,
+  };
+}
+
+function parseDicomFileFromDataset(
+  dataset: Record<string, unknown>,
+  transferSyntax: string,
+): DicomImage {
   const bitsAllocated = getNumber(dataset, "BitsAllocated", 16);
   const pixelRepresentation = getNumber(dataset, "PixelRepresentation", 0);
   const rows = getNumber(dataset, "Rows", 0);

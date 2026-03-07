@@ -194,8 +194,23 @@ export class SliceViewer implements ViewerPanel {
     ww: number,
     rgba: Uint8ClampedArray,
   ): void {
-    const { pixels, rescaleSlope, rescaleIntercept, photometricInterpretation } =
+    const { pixels, rescaleSlope, rescaleIntercept, photometricInterpretation, samplesPerPixel } =
       image;
+
+    // RGB images: copy pixel data directly (no windowing)
+    if (samplesPerPixel === 3) {
+      const pixelCount = image.rows * image.columns;
+      for (let i = 0; i < pixelCount; i++) {
+        const src = i * 3;
+        const dst = i * 4;
+        rgba[dst] = pixels[src];
+        rgba[dst + 1] = pixels[src + 1];
+        rgba[dst + 2] = pixels[src + 2];
+        rgba[dst + 3] = 255;
+      }
+      return;
+    }
+
     const lower = wc - ww / 2;
     const upper = wc + ww / 2;
     const range = upper - lower;

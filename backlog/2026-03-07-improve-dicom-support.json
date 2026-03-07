@@ -1,0 +1,17 @@
+{
+    "id": 1,
+    "name": "Improve dicom support",
+    "description": "Improve dicom support by adding support for different datasets and modalities",
+    "priority": "2",
+    "status": "In Progress",
+    "effort": "2",
+    "notes": [
+        "Added fallback manual DICOM tag parser for files dcmjs cannot handle",
+        "Added JPEG Baseline (1.2.840.10008.1.2.4.50) decompression via browser-native decoder",
+        "Added RGB image support (SamplesPerPixel=3) in SliceViewer",
+        "Made parseDicomFile async to support browser JPEG decoding",
+        "Fixed incorrect FileMetaInformationGroupLength handling (scan until group changes)",
+        "Fixed missing await in demo callers causing uncaught promise rejections",
+        "Remaining: some JUH dataset files still not rendering perfectly"
+    ]
+}
